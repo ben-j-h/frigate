@@ -946,6 +946,9 @@ cameras:
         # Optional: Minimum speed required for an object to be considered present in the zone (default: none)
         # In real-world units if distances are set. Used for speed-based zone triggers.
         speed_threshold: 2.5
+        # Optional: This zone is the same ground on every camera that has a linked zone with this
+        # name. When a person enters it, a picture is saved from all of those cameras (default: shown below)
+        linked: False
         # Optional: List of objects that can trigger this zone (default: all tracked objects)
         objects:
           - person

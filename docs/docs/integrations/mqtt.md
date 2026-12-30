@@ -266,6 +266,51 @@ When the review activity has ended a final `end` message is published.
 }
 ```
 
+### `frigate/linked_angles`
+
+Published when pictures were taken from every camera that sees a [linked zone](/configuration/zones#linked-zones), after they have been written.
+
+```json
+{
+  "zone": "shared_porch",
+  "trigger_event": "1607123955.475377-mxklsc",
+  "camera": "cam_a", // camera of the event that triggered the set
+  "time": 1607123957.081,
+  "set": 1, // number of the set within the triggering event
+  "ambiguous": false, // true if several people were in the zone on one of the linked cameras
+  "angles": [
+    {
+      "camera": "cam_a",
+      "frame_time": 1607123957.081,
+      "image": "clips/linked_angles/cam_a/1607123955.475377-mxklsc/01-cam_a.webp", // relative to the media folder and the Frigate URL, null if it could not be saved
+      "event_ids": ["1607123955.475377-mxklsc"], // people in the zone
+      "boxes": [
+        // everybody on this camera, in pixels of the image
+        {
+          "event_id": "1607123955.475377-mxklsc",
+          "box": [424, 500, 536, 712],
+          "score": 0.88,
+          "frame_time": 1607123957.081,
+          "in_zone": true
+        }
+      ],
+      "detect": true // false if detection is off, so an empty list of boxes means nothing
+    },
+    {
+      "camera": "cam_b",
+      "frame_time": 1607123956.984,
+      "image": "clips/linked_angles/cam_a/1607123955.475377-mxklsc/01-cam_b.webp",
+      "event_ids": [],
+      "boxes": [],
+      "detect": true
+    }
+  ],
+  "missing": [] // cameras with the zone that had no current frame
+}
+```
+
+The same data is stored in `data.linked_angles` of all tracked objects in `event_ids`, as `sets` (the messages above) and `links` (the tracked objects that were in the zone at the same time on other cameras).
+
 ### `frigate/triggers`
 
 Message published when a trigger defined in a camera's `semantic_search` configuration fires.

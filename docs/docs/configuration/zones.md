@@ -274,6 +274,32 @@ cameras:
 </TabItem>
 </ConfigTabs>
 
+### Linked Zones
+
+When two or more cameras see the same spot, give each of them a zone on that ground with the same name and set `linked: true` on all of them:
+
+```yaml
+cameras:
+  cam_a:
+    zones:
+      shared_porch:
+        coordinates: 0.10,0.60,0.50,0.60,0.50,0.95,0.10,0.95
+        # highlight-next-line
+        linked: true
+  cam_b:
+    zones:
+      shared_porch:
+        coordinates: 0.40,0.50,0.90,0.50,0.90,0.90,0.40,0.90
+        # highlight-next-line
+        linked: true
+```
+
+When a person enters the zone on one camera, the current frame of every camera with that linked zone is saved, also when nobody was detected on it. This is repeated while the person stays: every 2 seconds for the first 10 seconds, then every 10 seconds, with at most 12 sets per tracked object. If another camera has a person in the zone at that moment, the tracked objects are linked to each other. If more than one person is in the zone on one of the cameras, all of them are linked and the links are marked as ambiguous.
+
+The pictures are saved in `/media/frigate/clips/linked_angles` and are removed together with the snapshot of the tracked object that triggered them. Each set is published to the [`frigate/linked_angles`](/integrations/mqtt#frigatelinked_angles) MQTT topic and stored in the `data` of the tracked objects.
+
+Zones with the same name that do not set `linked` keep working independently. A linked zone does not change alerts, detections or `required_zones`.
+
 ### Speed Estimation
 
 Frigate can be configured to estimate the speed of objects moving through a zone. This works by combining data from Frigate's object tracker and "real world" distance measurements of the edges of the zone. The recommended use case for this feature is to track the speed of vehicles on a road as they move through the zone.
