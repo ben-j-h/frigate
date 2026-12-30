@@ -42,6 +42,7 @@ from frigate.const import (
 from frigate.events.types import EventStateEnum, EventTypeEnum
 from frigate.models import Event, ReviewSegment, Timeline
 from frigate.ptz.autotrack import PtzAutoTrackerThread
+from frigate.track.linked_zones import LinkedZones
 from frigate.track.tracked_object import TrackedObject
 from frigate.util.image import SharedMemoryFrameManager
 
@@ -113,6 +114,13 @@ class TrackedObjectProcessor(threading.Thread):
 
         for camera in self.config.cameras.keys():
             self.create_camera_state(camera)
+
+        self.linked_zones = LinkedZones(
+            self.config,
+            self.camera_states,
+            self.dispatcher.publish,
+            self.event_sender.publish,
+        )
 
     def create_camera_state(self, camera: str) -> None:
         """Creates a new camera state."""
@@ -728,6 +736,9 @@ class TrackedObjectProcessor(threading.Thread):
 
                 self.requestor.send_data(UPDATE_CAMERA_ACTIVITY, self.camera_activity)
 
+            if updated_topics:
+                self.linked_zones.refresh()
+
             # manage camera disabled state
             for camera, config in self.config.cameras.items():
                 if not config.enabled_in_config:
@@ -825,6 +836,9 @@ class TrackedObjectProcessor(threading.Thread):
                 DetectionTypeEnum.video.value,
             )
 
+            if self.linked_zones.active:
+                self.linked_zones.update(camera, frame_time)
+
             # cleanup event finished queue
             while not self.stop_event.is_set():
                 update = self.event_end_subscriber.check_for_update(
@@ -841,6 +855,7 @@ class TrackedObjectProcessor(threading.Thread):
         for state in self.camera_states.values():
             state.shutdown()
 
+        self.linked_zones.stop()
         self.requestor.stop()
         self.detection_publisher.stop()
         self.event_sender.stop()

@@ -4,6 +4,7 @@ import base64
 import fcntl
 import logging
 import os
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,9 @@ from frigate.models import Event
 from frigate.util.image import get_snapshot_bytes, relative_box_to_absolute
 
 logger = logging.getLogger(__name__)
+
+# {camera}/{event_id}/{set}-{angle camera}.webp, by the event that triggered it
+LINKED_ANGLES_DIR = os.path.join(CLIPS_DIR, "linked_angles")
 
 
 def get_event_thumbnail_bytes(event: Event) -> bytes | None:
@@ -253,9 +257,22 @@ def delete_event_snapshot(event: Event) -> bool:
         # also delete clean.png (legacy) for backward compatibility
         media_path = Path(f"{os.path.join(CLIPS_DIR, media_name)}-clean.png")
         media_path.unlink(missing_ok=True)
+        delete_linked_angles(event.camera, event.id)
         return True
     except OSError:
         return False
+
+
+def delete_linked_angles(camera: str, event_id: str) -> None:
+    """Delete the linked zone pictures that an event triggered, if any."""
+    # never remove the folder of a whole camera
+    if not event_id:
+        return
+
+    try:
+        shutil.rmtree(os.path.join(LINKED_ANGLES_DIR, camera, event_id))
+    except FileNotFoundError:
+        pass
 
 
 def delete_event_thumbnail(event: Event) -> bool:

@@ -16,6 +16,7 @@ from frigate.models import (
     Timeline,
     Trigger,
 )
+from frigate.util.file import LINKED_ANGLES_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +117,7 @@ def cleanup_camera_files(
         os.path.join(CLIPS_DIR, camera_name),
         os.path.join(THUMB_DIR, camera_name),
         os.path.join(CLIPS_DIR, "previews", camera_name),
+        os.path.join(LINKED_ANGLES_DIR, camera_name),
     ]
 
     for dir_path in dirs_to_clean:

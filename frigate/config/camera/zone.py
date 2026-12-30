@@ -2,7 +2,14 @@
 import logging
 
 import numpy as np
-from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    PrivateAttr,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from .objects import FilterConfig
 
@@ -62,6 +69,11 @@ class ZoneConfig(BaseModel):
         title="Trigger objects",
         description="List of object types (from labelmap) that can trigger this zone. Can be a string or a list of strings. If empty, all objects are considered.",
     )
+    linked: bool = Field(
+        default=False,
+        title="Linked zone",
+        description="Marks this zone as the same ground on every camera that has a linked zone with this name. When a person enters it on one camera, a picture is saved from all of those cameras at the same moment and the events are linked.",
+    )
     _color: tuple[int, int, int] | None = PrivateAttr()
     _contour: np.ndarray = PrivateAttr()
 
@@ -114,6 +126,16 @@ class ZoneConfig(BaseModel):
                 "loitering_time should not be set on a zone if speed_threshold or distances is set."
             )
         return self
+
+    @model_serializer(mode="wrap")
+    def omit_unused_linked(self, handler):
+        # keep the config output unchanged for zones that don't use the option
+        data = handler(self)
+
+        if data.get("linked") is False:
+            del data["linked"]
+
+        return data
 
     def __init__(self, **config):
         super().__init__(**config)

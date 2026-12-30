@@ -947,6 +947,10 @@
     "objects": {
       "label": "Trigger objects",
       "description": "List of object types (from labelmap) that can trigger this zone. Can be a string or a list of strings. If empty, all objects are considered."
+    },
+    "linked": {
+      "label": "Linked zone",
+      "description": "Marks this zone as the same ground on every camera that has a linked zone with this name. When a person enters it on one camera, a picture is saved from all of those cameras at the same moment and the events are linked."
     }
   },
   "enabled_in_config": {

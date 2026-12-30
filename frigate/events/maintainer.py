@@ -77,6 +77,7 @@ class EventProcessor(threading.Thread):
         self.config = config
         self.timeline_queue = timeline_queue
         self.events_in_process: dict[str, dict[str, Any]] = {}
+        self.linked_angles: dict[str, dict[str, Any]] = {}
         self.stop_event = stop_event
 
         self.event_receiver = EventUpdateSubscriber()
@@ -133,6 +134,8 @@ class EventProcessor(threading.Thread):
                 )
 
                 self.handle_external_detection(event_type, event_data)
+            elif source_type == EventTypeEnum.linked_angles:
+                self.handle_linked_angles(event_data)
 
         self.event_receiver.stop()
         self.event_end_publisher.stop()
@@ -280,6 +283,12 @@ class EventProcessor(threading.Thread):
                         event[Event.data][name] = value[0]
                         event[Event.data][f"{name}_score"] = value[1]
 
+            # the row is overwritten as a whole, so add these to every write
+            if event_data["id"] in self.linked_angles:
+                event[Event.data]["linked_angles"] = self.linked_angles[
+                    event_data["id"]
+                ]
+
             (
                 Event.insert(event)
                 .on_conflict(
@@ -298,7 +307,26 @@ class EventProcessor(threading.Thread):
 
         if event_type == EventStateEnum.end:
             del self.events_in_process[event_data["id"]]
+            self.linked_angles.pop(event_data["id"], None)
             self.event_end_publisher.publish((event_data["id"], camera, updated_db))  # type: ignore[arg-type]
+
+    def handle_linked_angles(self, event_data: dict[str, Any]) -> None:
+        """Keep the linked angles of a running event, and add them if it is saved."""
+        event_id = event_data["id"]
+
+        if event_id not in self.events_in_process:
+            return
+
+        self.linked_angles[event_id] = event_data["linked_angles"]
+
+        # does nothing if the event has not been saved yet
+        try:
+            Event.update(
+                data=Event.data["linked_angles"].set(event_data["linked_angles"])
+            ).where(Event.id == event_id).execute()
+        except Exception:
+            # the next write of the event has them too
+            logger.exception(f"Failed to add linked angles to event {event_id}")
 
     def handle_external_detection(
         self, event_type: EventStateEnum, event_data: dict[str, Any]

@@ -18,7 +18,7 @@ from pydantic import (
 )
 from ruamel.yaml import YAML
 
-from frigate.const import REGEX_JSON
+from frigate.const import REGEX_JSON, REPLAY_CAMERA_PREFIX
 from frigate.detectors import DetectorConfig, ModelConfig
 from frigate.detectors.detector_config import BaseDetectorConfig
 from frigate.plus import PlusApi
@@ -309,6 +309,25 @@ def verify_zone_objects_are_tracked(camera_config: CameraConfig) -> None:
                 raise ValueError(
                     f"Zone {zone_name} is configured to track {obj} but that object type is not added to objects -> track."
                 )
+
+
+def verify_linked_zones(cameras: dict[str, CameraConfig]) -> None:
+    """Warn about linked zones that no other camera shares."""
+    linked: dict[str, list[str]] = {}
+
+    for name, camera_config in cameras.items():
+        if name.startswith(REPLAY_CAMERA_PREFIX):
+            continue
+
+        for zone_name, zone in camera_config.zones.items():
+            if zone.linked:
+                linked.setdefault(zone_name, []).append(name)
+
+    for zone_name, names in linked.items():
+        if len(names) == 1:
+            logger.warning(
+                f"Zone {zone_name} is linked on camera {names[0]} only, a linked zone needs at least two cameras."
+            )
 
 
 def verify_required_zones_exist(camera_config: CameraConfig) -> None:
@@ -1007,6 +1026,8 @@ class FrigateConfig(FrigateBaseModel):
             verify_motion_and_detect(camera_config)
             verify_objects_track(camera_config, labelmap_objects)
             verify_lpr_and_face(self, camera_config)
+
+        verify_linked_zones(self.cameras)
 
         # Validate camera profiles reference top-level profile definitions
         for cam_name, cam_config in self.cameras.items():
